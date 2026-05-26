@@ -1,0 +1,29 @@
+name: Docs Gardener
+
+on:
+  schedule:
+    - cron: "17 10 * * *"
+  workflow_dispatch:
+    inputs:
+      docs_gardener_date:
+        description: Date to use in the Linear issue title.
+        required: false
+        type: string
+
+jobs:
+  create-linear-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: python scripts/create_docs_gardener_issue.py
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          LINEAR_PROJECT_SLUG: "5b8d8b9dd02f"
+          LINEAR_TEAM_KEY: "RES"
+          DOCS_GARDENER_DATE: ${{ github.event.inputs.docs_gardener_date }}
+          DOCS_GARDENER_MIN_REPO_AGE_HOURS: "24"

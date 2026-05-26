@@ -1,0 +1,29 @@
+{
+  "enabled": true,
+  "allowBrowserProcess": false,
+  "network": {
+    "allowLocalBinding": true,
+    "allowedDomains": [
+      "github.com",
+      "*.github.com",
+      "huggingface.co",
+      "*.huggingface.co",
+      "pypi.org",
+      "api.openai.com",
+      "raw.githubusercontent.com"
+    ],
+    "deniedDomains": []
+  },
+  "filesystem": {
+    "denyRead": ["/home", "/Users"],
+    "allowRead": [".", "./**", "~/.config", "~/.local", "~/.keys"],
+    "allowWrite": [".", "./**", "/tmp", "/var"],
+    "denyWrite": [
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      "*.p12"
+    ]
+  }
+}

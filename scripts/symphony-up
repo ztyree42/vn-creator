@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/symphony-env"
+
+if [ -f "$SYMPHONY_PID_FILE" ]; then
+  old_pid="$(cat "$SYMPHONY_PID_FILE")"
+  if kill -0 "$old_pid" 2>/dev/null; then
+    echo "Symphony already appears to be running pid=$old_pid"
+    echo "Dashboard: http://127.0.0.1:$SYMPHONY_PORT/"
+    exit 0
+  fi
+  rm -f "$SYMPHONY_PID_FILE"
+fi
+
+if [ -z "${LINEAR_API_KEY:-}" ]; then
+  echo "Missing LINEAR_API_KEY and no readable key file at $SYMPHONY_LINEAR_KEY_FILE" >&2
+  exit 1
+fi
+
+if [ -z "${GITHUB_TOKEN:-}" ]; then
+  echo "Missing GITHUB_TOKEN and no readable token file at $SYMPHONY_GITHUB_TOKEN_FILE" >&2
+  exit 1
+fi
+
+# Determine which agent binary to check for based on engine
+case "$SYMPHONY_AGENT_ENGINE" in
+  codex)
+    agent_cmd="codex"
+    ;;
+  pi)
+    agent_cmd="pi"
+    ;;
+  claude-code)
+    agent_cmd="claude-code"
+    ;;
+  custom)
+    # Extract the first word after 'command:' from WORKFLOW.md
+    agent_cmd=$(awk '/command:/{gsub(/['"'"'"]/,"",$2); print $2; exit}' "$SYMPHONY_WORKFLOW")
+    if [ -z "$agent_cmd" ]; then
+      agent_cmd="agent"
+    fi
+    ;;
+  *)
+    agent_cmd="$SYMPHONY_AGENT_ENGINE"
+    ;;
+esac
+
+if ! command -v "$agent_cmd" >/dev/null 2>&1; then
+  echo "$agent_cmd is not on PATH. Set SYMPHONY_AGENT_BIN_DIR or update PATH." >&2
+  exit 1
+fi
+
+if [ ! -x "$SYMPHONY_MISE_BIN" ]; then
+  echo "mise is not executable at $SYMPHONY_MISE_BIN" >&2
+  exit 1
+fi
+
+if [ ! -x "$SYMPHONY_ELIXIR_DIR/bin/symphony" ]; then
+  echo "Symphony executable not found at $SYMPHONY_ELIXIR_DIR/bin/symphony" >&2
+  echo "Set SYMPHONY_ELIXIR_DIR to the openai/symphony elixir directory after building it." >&2
+  exit 1
+fi
+
+mkdir -p "$SYMPHONY_LOGS_ROOT"
+
+cleanup() {
+  rm -f "$SYMPHONY_PID_FILE"
+}
+
+stop_child() {
+  echo
+  echo "Stopping Symphony..."
+  kill -INT "$child_pid" 2>/dev/null || true
+  wait "$child_pid" 2>/dev/null || true
+  cleanup
+}
+
+trap stop_child INT TERM
+trap cleanup EXIT
+
+(
+  cd "$SYMPHONY_ELIXIR_DIR"
+  "$SYMPHONY_MISE_BIN" exec -- ./bin/symphony \
+    --i-understand-that-this-will-be-running-without-the-usual-guardrails \
+    --logs-root "$SYMPHONY_LOGS_ROOT" \
+    --port "$SYMPHONY_PORT" \
+    "$SYMPHONY_WORKFLOW"
+) &
+
+child_pid="$!"
+echo "$child_pid" > "$SYMPHONY_PID_FILE"
+echo "Symphony started pid=$child_pid"
+echo "Dashboard: http://127.0.0.1:$SYMPHONY_PORT/"
+echo "Stop with: make symphony-stop"
+
+wait "$child_pid"

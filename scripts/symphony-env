@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+export SYMPHONY_PROJECT_ROOT="${SYMPHONY_PROJECT_ROOT:-$project_root}"
+export SYMPHONY_WORKFLOW="${SYMPHONY_WORKFLOW:-$SYMPHONY_PROJECT_ROOT/WORKFLOW.md}"
+export SYMPHONY_ELIXIR_DIR="${SYMPHONY_ELIXIR_DIR:-$HOME/.local/share/openai-symphony/elixir}"
+export SYMPHONY_MISE_BIN="${SYMPHONY_MISE_BIN:-$HOME/.local/bin/mise}"
+export SYMPHONY_LOGS_ROOT="${SYMPHONY_LOGS_ROOT:-/tmp/symphony-vn-creator-logs}"
+export SYMPHONY_PORT="${SYMPHONY_PORT:-4567}"
+export SYMPHONY_PID_FILE="${SYMPHONY_PID_FILE:-/tmp/symphony-vn-creator.pid}"
+export SYMPHONY_LINEAR_KEY_FILE="${SYMPHONY_LINEAR_KEY_FILE:-$HOME/.keys/linear/symphony}"
+export SYMPHONY_GITHUB_TOKEN_FILE="${SYMPHONY_GITHUB_TOKEN_FILE:-$HOME/.keys/github/symphony-agent}"
+export SYMPHONY_AGENT_ENGINE="${SYMPHONY_AGENT_ENGINE:-pi}"
+export SYMPHONY_AGENT_BIN_DIR="${SYMPHONY_AGENT_BIN_DIR:-$HOME/.nvm/versions/node/v24.15.0/bin}"
+export SYMPHONY_GIT_AUTHOR_NAME="${SYMPHONY_GIT_AUTHOR_NAME:-resplendent-bot}"
+export SYMPHONY_GIT_AUTHOR_EMAIL="${SYMPHONY_GIT_AUTHOR_EMAIL:-resplendent-bot@users.noreply.github.com}"
+export SYMPHONY_AGENT_TMP_ROOT="${SYMPHONY_AGENT_TMP_ROOT:-/tmp/symphony-vn-creator}"
+
+export PATH="$HOME/.local/bin:$SYMPHONY_AGENT_BIN_DIR:$PATH"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$SYMPHONY_AGENT_TMP_ROOT/uv-cache}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$SYMPHONY_AGENT_TMP_ROOT/xdg-cache}"
+
+mkdir -p "$UV_CACHE_DIR" "$XDG_CACHE_HOME"
+
+if [ -z "${LINEAR_API_KEY:-}" ] && [ -r "$SYMPHONY_LINEAR_KEY_FILE" ]; then
+  LINEAR_API_KEY="$(tr -d '\r\n' < "$SYMPHONY_LINEAR_KEY_FILE")"
+  export LINEAR_API_KEY
+fi
+
+if [ -z "${GITHUB_TOKEN:-}" ] && [ -r "$SYMPHONY_GITHUB_TOKEN_FILE" ]; then
+  GITHUB_TOKEN="$(tr -d '\r\n' < "$SYMPHONY_GITHUB_TOKEN_FILE")"
+  export GITHUB_TOKEN
+fi
+
+if [ -z "${GH_TOKEN:-}" ] && [ -n "${GITHUB_TOKEN:-}" ]; then
+  GH_TOKEN="$GITHUB_TOKEN"
+  export GH_TOKEN
+fi

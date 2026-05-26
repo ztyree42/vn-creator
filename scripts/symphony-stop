@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/symphony-env"
+
+if [ ! -f "$SYMPHONY_PID_FILE" ]; then
+  echo "Symphony is not running; no PID file at $SYMPHONY_PID_FILE"
+  exit 0
+fi
+
+pid="$(cat "$SYMPHONY_PID_FILE")"
+
+if ! kill -0 "$pid" 2>/dev/null; then
+  rm -f "$SYMPHONY_PID_FILE"
+  echo "Removed stale Symphony PID file."
+  exit 0
+fi
+
+echo "Stopping Symphony pid=$pid with SIGINT..."
+kill -INT "$pid"
+
+for _ in $(seq 1 30); do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    rm -f "$SYMPHONY_PID_FILE"
+    echo "Symphony stopped."
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "Symphony did not stop within 30 seconds; leaving PID file in place."
+exit 1

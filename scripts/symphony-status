@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/symphony-env"
+
+python3 - "$SYMPHONY_PORT" "$SYMPHONY_PID_FILE" <<'PY'
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+port = sys.argv[1]
+pid_file = sys.argv[2]
+url = f"http://127.0.0.1:{port}/api/v1/state"
+
+try:
+    with urllib.request.urlopen(url, timeout=2) as response:
+        state = json.load(response)
+except urllib.error.URLError as exc:
+    pid = None
+    if os.path.exists(pid_file):
+        with open(pid_file, encoding="utf-8") as handle:
+            pid = handle.read().strip()
+    suffix = f" pid={pid}" if pid else ""
+    print(f"Symphony is not reachable at {url}.{suffix}")
+    raise SystemExit(1) from exc
+
+running = state.get("running", [])
+retrying = state.get("retrying", [])
+totals = state.get("codex_totals", {})
+
+print(f"Symphony dashboard: http://127.0.0.1:{port}/")
+print(f"Running agents: {len(running)}")
+for item in running:
+    issue = item.get("issue_identifier", "unknown")
+    stage = item.get("state", "unknown")
+    turns = item.get("turn_count", 0)
+    tokens = item.get("tokens", {}).get("total_tokens", 0)
+    message = item.get("last_message", "")
+    print(f"- {issue} [{stage}] turn={turns} tokens={tokens} {message}")
+
+print(f"Retry queue: {len(retrying)}")
+print(f"Total tokens: {totals.get('total_tokens', 0)}")
+PY
